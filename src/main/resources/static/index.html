@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GameFlix</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 960px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      background: #111318;
+      color: #f3f4f6;
+    }
+    h1 {
+      color: #e50914;
+      margin-bottom: 0.25rem;
+    }
+    .subtitle {
+      color: #9ca3af;
+      margin-top: 0;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1rem;
+      margin: 1rem 0;
+    }
+    .panel {
+      background: #181c24;
+      border: 1px solid #2b3242;
+      border-radius: 8px;
+      padding: 1rem;
+    }
+    input, select, button {
+      padding: 0.55rem 0.75rem;
+      margin: 0.3rem 0;
+      border-radius: 6px;
+      border: 1px solid #374151;
+      background: #1f2937;
+      color: #f9fafb;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    button {
+      background: #e50914;
+      border-color: #e50914;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover {
+      opacity: 0.92;
+    }
+    button.secondary {
+      background: #2563eb;
+      border-color: #2563eb;
+    }
+    button.danger {
+      background: #dc2626;
+      border-color: #dc2626;
+      margin-top: 0.5rem;
+    }
+    .games-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+    .card {
+      background: #141820;
+      border: 1px solid #2b3242;
+      border-radius: 8px;
+      padding: 1rem;
+    }
+    .meta {
+      color: #9ca3af;
+      font-size: 0.9rem;
+      margin: 0.35rem 0 0.75rem;
+    }
+    .status {
+      margin-top: 0.5rem;
+      font-size: 0.9rem;
+      color: #93c5fd;
+      min-height: 1.2rem;
+    }
+  </style>
+</head>
+<body>
+  <h1>GameFlix</h1>
+  <p class="subtitle">Spring Boot Backend + REST API + Browser Demo</p>
+
+  <div class="row">
+    <div class="panel">
+      <h3>Register User</h3>
+      <form id="registerForm">
+        <input type="text" id="regUsername" placeholder="Username" required />
+        <input type="password" id="regPassword" placeholder="Password" required />
+        <button type="submit">Register</button>
+      </form>
+      <div id="regStatus" class="status"></div>
+    </div>
+
+    <div class="panel">
+      <h3>Login</h3>
+      <form id="loginForm">
+        <input type="text" id="loginUsername" placeholder="Username" required />
+        <input type="password" id="loginPassword" placeholder="Password" required />
+        <button type="submit" class="secondary">Login</button>
+      </form>
+      <div id="loginStatus" class="status"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3>Game Catalog (<code>/api/games</code>)</h3>
+    <div class="row">
+      <select id="genreFilter" onchange="loadGames()">
+        <option value="All">All Genres</option>
+        <option value="RPG">RPG</option>
+        <option value="Racing">Racing</option>
+        <option value="Strategy">Strategy</option>
+        <option value="Action">Action</option>
+      </select>
+      <button type="button" class="secondary" onclick="loadGames()">Refresh Catalog</button>
+    </div>
+
+    <form id="addGameForm" class="row">
+      <input type="text" id="gameTitle" placeholder="Game title" required />
+      <input type="text" id="gameGenre" placeholder="Genre (RPG, Racing, Strategy)" required />
+      <input type="text" id="gamePlatform" placeholder="Platform (PC, Console)" required />
+      <input type="number" id="gameYear" placeholder="Release year" value="2026" required />
+      <button type="submit">Add Game</button>
+    </form>
+
+    <div id="gamesGrid" class="games-grid"></div>
+  </div>
+
+  <script>
+    document.getElementById('registerForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch('/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: document.getElementById('regUsername').value,
+          password: document.getElementById('regPassword').value
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      document.getElementById('regStatus').textContent = data.message || `HTTP ${res.status}`;
+      if (res.ok) e.target.reset();
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch('/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: document.getElementById('loginUsername').value,
+          password: document.getElementById('loginPassword').value
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      document.getElementById('loginStatus').textContent = data.message || `HTTP ${res.status}`;
+    });
+
+    async function loadGames() {
+      const genre = document.getElementById('genreFilter').value;
+      const url = genre && genre !== 'All'
+        ? `/api/games?genre=${encodeURIComponent(genre)}`
+        : '/api/games';
+
+      const res = await fetch(url);
+      const games = await res.json();
+      const grid = document.getElementById('gamesGrid');
+      grid.innerHTML = '';
+
+      games.forEach(game => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <strong>${escapeHtml(game.title)}</strong>
+          <div class="meta">${escapeHtml(game.genre)} • ${escapeHtml(game.platform || '')} (${game.releaseYear || ''})</div>
+          <button type="button" class="danger" onclick="deleteGame(${game.id})">Delete</button>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    document.getElementById('addGameForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch('/api/games', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: document.getElementById('gameTitle').value,
+          genre: document.getElementById('gameGenre').value,
+          platform: document.getElementById('gamePlatform').value,
+          releaseYear: parseInt(document.getElementById('gameYear').value, 10)
+        })
+      });
+      if (res.ok) {
+        e.target.reset();
+        document.getElementById('gameYear').value = '2026';
+        loadGames();
+      }
+    });
+
+    async function deleteGame(id) {
+      const res = await fetch(`/api/games/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        loadGames();
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    loadGames();
+  </script>
+</body>
+</html>
