@@ -27,9 +27,10 @@ services:
     ports:
       - "8080:8080"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/yourdbname
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/yourdbname?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: "yourpassword"
+      SPRING_DATASOURCE_DRIVER: com.mysql.cj.jdbc.Driver
     depends_on:
       mysql:
         condition: service_healthy
